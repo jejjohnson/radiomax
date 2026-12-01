@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.14](https://github.com/jejjohnson/radiomax/compare/v0.0.13...v0.0.14) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** pipekit at pipekit-evaluate-v0.4.1 and geophysix v0.0.11 ([#89](https://github.com/jejjohnson/radiomax/issues/89)) ([eb28ad1](https://github.com/jejjohnson/radiomax/commit/eb28ad1b5e1a4a40d7060f25433ab8738d4b7079))
+
 ## [0.0.13](https://github.com/jejjohnson/radiomax/compare/v0.0.12...v0.0.13) (2026-11-26)
 
 
