@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.15](https://github.com/jejjohnson/radiomax/compare/v0.0.14...v0.0.15) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** geophysix v0.0.12 ([#91](https://github.com/jejjohnson/radiomax/issues/91)) ([e5c748e](https://github.com/jejjohnson/radiomax/commit/e5c748e5244008fb7678cf169e6bf164adf85608))
+
 ## [0.0.14](https://github.com/jejjohnson/radiomax/compare/v0.0.13...v0.0.14) (2026-12-01)
 
 
