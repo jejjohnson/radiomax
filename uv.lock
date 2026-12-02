@@ -795,8 +795,8 @@ wheels = [
 
 [[package]]
 name = "geophysix"
-version = "0.0.11"
-source = { git = "https://github.com/jejjohnson/geophysix?tag=v0.0.11#7c7465d594fc4ac90e493cd75060beb7366e3675" }
+version = "0.0.12"
+source = { git = "https://github.com/jejjohnson/geophysix?tag=v0.0.12#fd978d0b1c163fe0af0cac6cad4f3ae6cb8cbeda" }
 dependencies = [
     { name = "numpy" },
     { name = "pipekit-array", extra = ["compat", "numpy"] },
@@ -2514,7 +2514,7 @@ wheels = [
 
 [[package]]
 name = "radiomax"
-version = "0.0.13"
+version = "0.0.14"
 source = { editable = "." }
 dependencies = [
     { name = "geophysix" },
@@ -2572,7 +2572,7 @@ typecheck = [
 
 [package.metadata]
 requires-dist = [
-    { name = "geophysix", git = "https://github.com/jejjohnson/geophysix?tag=v0.0.11" },
+    { name = "geophysix", git = "https://github.com/jejjohnson/geophysix?tag=v0.0.12" },
     { name = "jax", marker = "extra == 'jax'", specifier = ">=0.4.30" },
     { name = "numpy", specifier = ">=2.0" },
     { name = "pipekit-array", extras = ["numpy", "compat"], git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-evaluate-v0.4.1" },
