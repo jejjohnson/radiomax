@@ -92,7 +92,7 @@ docs = [
 
 [tool.uv.sources]
 # geophysix is not on PyPI: it resolves from git, by tag.
-geophysix = { git = "https://github.com/jejjohnson/geophysix", tag = "v0.0.11" }
+geophysix = { git = "https://github.com/jejjohnson/geophysix", tag = "v0.0.12" }
 # pipekit neither (jejjohnson/pipekit#247). Every package of the stack pins its
 # packages to one tag: uv refuses two refs of one repository.
 pipekit-array = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-array", tag = "pipekit-evaluate-v0.4.1" }
