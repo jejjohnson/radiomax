@@ -2,13 +2,20 @@
 
 from __future__ import annotations
 
+import dataclasses
 import math
 from collections.abc import Callable
 from types import ModuleType
 from typing import Any
 
 import numpy as np
-from pipekit_array.arrays import floating_inputs, is_dataarray, like
+from pipekit_array.arrays import (
+    floating_inputs,
+    is_dataarray,
+    like,
+    register_record,
+    table_like,
+)
 from pipekit_array.kernels import elementwise
 
 from radiomax._src.labelled import apply_along
@@ -17,10 +24,12 @@ from radiomax.exceptions import ValidationError
 
 
 __all__ = [
+    "CompactResponse",
     "apply_response",
     "apply_response_adjoint",
     "band_centre",
     "box_response",
+    "compact_response",
     "equivalent_width",
     "gaussian_response",
     "response_coverage",
@@ -424,6 +433,207 @@ def _exact_integrals(r: np.ndarray, table: np.ndarray, grid: np.ndarray) -> np.n
     )
 
 
+# --- compact matrices ---
+
+
+@register_record
+@dataclasses.dataclass(frozen=True, slots=True)
+class CompactResponse:
+    """A response matrix kept as each band's nonzero weights and their nodes.
+
+    y_b = Σ_k w_bk f[i_bk] for a sparse band, y_b = Σ_g D_dg f_g for a dense one
+
+    `compact_response` builds it from a matrix, and `apply_response` and
+    `apply_response_adjoint` take it in place of the matrix. A band with more
+    nonzeros than half the grid keeps a dense row, and its sparse row is all
+    padding. The same weights are kept a second time by grid node, so that the
+    adjoint is a gather too, which every array library has, rather than a
+    scatter-add, which the array API standard lacks.
+
+    Attributes:
+        indices: i, the grid nodes of each band, (B, K) integers; padding is
+            node 0.
+        weights: w, the weights at those nodes, (B, K), each sparse band's
+            summing to 1; padding and dense bands are 0.
+        dense_rows: D, the rows of the dense bands, (D, G), each summing to 1.
+        dense_bands: The bands of those rows, (D,) integers.
+        column_bands: The bands that weigh each grid node, (G, C) integers;
+            padding is band 0.
+        column_weights: Their weights, (G, C), the transpose of ``weights``;
+            padding is 0.
+
+    Examples:
+        >>> import numpy as np
+        >>> from radiomax.radiometry import compact_response
+        >>> compact = compact_response(np.asarray([[0.0, 0.5, 0.5, 0.0, 0.0]]))
+        >>> compact.indices.tolist(), compact.weights.tolist()
+        ([[1, 2]], [[0.5, 0.5]])
+    """
+
+    indices: Any
+    weights: Any
+    dense_rows: Any
+    dense_bands: Any
+    column_bands: Any
+    column_weights: Any
+
+
+def compact_response(matrix: Any, *, threshold: float = 1e-6) -> CompactResponse:
+    """A response matrix kept as each band's weights above a share of its peak.
+
+    w_bg = A_bg / Σ_{g′ kept} A_bg′, for the nodes with A_bg > τ max_g A_bg
+
+    A narrow band touches a few per cent of a line-by-line grid, so its row is
+    stored as K nodes and weights instead of G numbers. Each row is renormalised
+    over its kept nodes, so its weights sum to 1 again and a constant spectrum
+    keeps its value; the product moves by at most the share of the row that was
+    dropped. A band that keeps more than half the grid stays a dense row.
+
+    Runs on the host, like `response_matrix`; the result applies on any backend
+    through `apply_response` and `apply_response_adjoint`, and under ``jit``,
+    where K is fixed by the shape of its arrays.
+
+    Args:
+        matrix: A, (B, G), as `response_matrix` or `sampled_response_matrix`
+            gives it.
+        threshold: τ, the share of each band's peak below which a weight is
+            dropped; 0 keeps every nonzero weight.
+
+    Returns:
+        The `CompactResponse`, of float64 and integer NumPy arrays.
+
+    Raises:
+        ValidationError: If the matrix is not (B, G), is a DataArray, has a
+            value that is negative or not finite, or a band without response,
+            or if the threshold is not in [0, 1).
+
+    Examples:
+        A narrow band stays sparse, a broad one dense:
+
+        >>> import numpy as np
+        >>> from radiomax.radiometry import apply_response, compact_response
+        >>> matrix = np.asarray([[0.5, 0.5, 0.0, 0.0], [0.1, 0.2, 0.3, 0.4]])
+        >>> compact = compact_response(matrix)
+        >>> compact.dense_bands.tolist()
+        [1]
+        >>> apply_response(compact, np.asarray([1.0, 2.0, 3.0, 4.0])).round(
+        ...     12
+        ... ).tolist()
+        [1.5, 3.0]
+
+        A threshold drops the tails and renormalises what is left:
+
+        >>> tails = np.asarray([[0.01, 0.49, 0.49, 0.01, 0.0, 0.0]])
+        >>> compact_response(tails, threshold=0.1).weights.tolist()
+        [[0.5, 0.5]]
+    """
+    if is_dataarray(matrix):
+        msg = "'compact_response' takes arrays; pass the DataArray's values"
+        raise ValidationError(msg)
+    if not 0.0 <= threshold < 1.0:
+        msg = f"'threshold' must be in [0, 1), got {threshold}"
+        raise ValidationError(msg)
+    a = np.asarray(matrix, dtype=np.float64)
+    if a.ndim != 2 or a.shape[1] < 1:
+        msg = f"'matrix' must be (B, G), got shape {a.shape}"
+        raise ValidationError(msg)
+    if not np.all(np.isfinite(a)) or np.any(a < 0.0):
+        msg = "'matrix' must be finite and non-negative"
+        raise ValidationError(msg)
+    peak = np.max(a, axis=1, keepdims=True)
+    empty = np.flatnonzero(peak[:, 0] <= 0.0)
+    if empty.size:
+        msg = f"no response in the matrix for the bands {empty.tolist()}"
+        raise ValidationError(msg)
+    # --- keep A_bg > τ max A_b, and renormalise ---
+    kept = np.where(a > threshold * peak, a, 0.0)
+    kept = kept / np.sum(kept, axis=1, keepdims=True)
+    counts = np.count_nonzero(kept, axis=1)
+    dense = counts > a.shape[1] / 2
+    sparse = np.where(dense[:, None], 0.0, kept)
+    # --- the same weights by band and by grid node ---
+    indices, weights = _padded_rows(sparse)
+    column_bands, column_weights = _padded_rows(sparse.T)
+    return CompactResponse(
+        indices=indices,
+        weights=weights,
+        dense_rows=kept[dense],
+        dense_bands=np.flatnonzero(dense),
+        column_bands=column_bands,
+        column_weights=column_weights,
+    )
+
+
+def _padded_rows(matrix: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The columns and values of each row's nonzeros, in order, padded with 0."""
+    width = max(1, int(np.max(np.count_nonzero(matrix, axis=1))))
+    # a stable sort puts the nonzeros first, in their order
+    columns = np.argsort(matrix == 0.0, axis=1, kind="stable")[:, :width]
+    values = np.take_along_axis(matrix, columns, axis=1)
+    return np.where(values != 0.0, columns, 0), values
+
+
+def _index_like(index: Any, ref: Any, xp: ModuleType) -> Any:
+    """An integer table in ``ref``'s library, unless it is already there."""
+    if isinstance(index, np.ndarray):
+        return table_like(index, ref, xp)
+    return index
+
+
+def _apply_compact(compact: CompactResponse, spectrum: Any) -> Any:
+    """`apply_response` on a `CompactResponse`: a gather and a dense product."""
+    xp, (w, d, f) = floating_inputs(compact.weights, compact.dense_rows, spectrum)
+    n_bands, width = w.shape
+    if f.ndim < 1 or f.shape[-1:] != d.shape[-1:]:
+        msg = (
+            f"the compact response on {d.shape[-1]} nodes and 'spectrum' (..., G) "
+            f"do not fit: {f.shape}"
+        )
+        raise ValidationError(msg)
+    nodes = xp.reshape(_index_like(compact.indices, f, xp), (-1,))
+    # y_b = Σ_k w_bk f[i_bk]
+    gathered = xp.reshape(xp.take(f, nodes, axis=-1), (*f.shape[:-1], n_bands, width))
+    y = xp.sum(gathered * w, axis=-1)
+    if d.shape[0] == 0:
+        return y
+    # y_b += Σ_g D_dg f_g for the dense band b of row d
+    dense = xp.matmul(f, xp.permute_dims(d, (1, 0)))
+    return y + xp.matmul(dense, _band_selection(compact, n_bands, f, xp))
+
+
+def _apply_compact_adjoint(compact: CompactResponse, bands: Any) -> Any:
+    """`apply_response_adjoint` on a `CompactResponse`: a gather by grid node."""
+    xp, (w, d, y) = floating_inputs(
+        compact.column_weights, compact.dense_rows, bands
+    )
+    n_nodes, width = w.shape
+    n_bands = compact.weights.shape[0]
+    if y.ndim < 1 or y.shape[-1] != n_bands:
+        msg = (
+            f"the compact response of {n_bands} bands and 'bands' (..., B) "
+            f"do not fit: {y.shape}"
+        )
+        raise ValidationError(msg)
+    owners = xp.reshape(_index_like(compact.column_bands, y, xp), (-1,))
+    # g_g = Σ_c w_gc y[b_gc], the transpose of the forward gather
+    gathered = xp.reshape(xp.take(y, owners, axis=-1), (*y.shape[:-1], n_nodes, width))
+    g = xp.sum(gathered * w, axis=-1)
+    if d.shape[0] == 0:
+        return g
+    dense_bands = _index_like(compact.dense_bands, y, xp)
+    # g_g += Σ_d D_dg y_b(d)
+    return g + xp.matmul(xp.take(y, dense_bands, axis=-1), d)
+
+
+def _band_selection(
+    compact: CompactResponse, n_bands: int, ref: Any, xp: ModuleType
+) -> Any:
+    """S, (D, B), with S_db = 1 where band b is dense row d."""
+    dense_bands = _index_like(compact.dense_bands, ref, xp)
+    every_band = table_like(np.arange(n_bands), ref, xp)
+    return xp.astype(dense_bands[:, None] == every_band[None, :], ref.dtype)
+
+
 # --- what a matrix does ---
 
 
@@ -434,7 +644,7 @@ def apply_response(matrix: Any, spectrum: Any, *, dim: str | None = None) -> Any
 
     Args:
         matrix: A, (B, G) or (G,), as `response_matrix` or
-            `sampled_response_matrix` gives it.
+            `sampled_response_matrix` gives it, or its `CompactResponse`.
         spectrum: f, (..., G).
         dim: The wavelength dimension, when the inputs are DataArrays.
 
@@ -453,6 +663,9 @@ def apply_response(matrix: Any, spectrum: Any, *, dim: str | None = None) -> Any
         >>> apply_response(matrix, np.asarray([1.0, 2.0, 4.0])).tolist()
         [1.5, 3.0]
     """
+    if isinstance(matrix, CompactResponse):
+        _require_arrays(spectrum, dim)
+        return _apply_compact(matrix, spectrum)
     if is_dataarray(matrix) or is_dataarray(spectrum):
         if not is_dataarray(matrix):
             msg = "'matrix' must be a DataArray when the spectrum is one"
@@ -478,7 +691,7 @@ def apply_response_adjoint(matrix: Any, bands: Any, *, dim: str | None = None) -
     misfit need, and not an inverse.
 
     Args:
-        matrix: A, (B, G) or (G,).
+        matrix: A, (B, G) or (G,), or its `CompactResponse`.
         bands: y, (..., B), or (...) for one band.
         dim: The band dimension, when the inputs are DataArrays.
 
@@ -497,6 +710,9 @@ def apply_response_adjoint(matrix: Any, bands: Any, *, dim: str | None = None) -
         >>> apply_response_adjoint(matrix, np.asarray([2.0, 4.0])).tolist()
         [1.0, 3.0, 2.0]
     """
+    if isinstance(matrix, CompactResponse):
+        _require_arrays(bands, dim)
+        return _apply_compact_adjoint(matrix, bands)
     if is_dataarray(matrix) or is_dataarray(bands):
         # with names, the adjoint sums the same product over the other dimension
         return apply_response(matrix, bands, dim=dim)
@@ -529,6 +745,14 @@ def _require_no_dim(dim: str | None) -> None:
     if dim is not None:
         msg = f"'dim' is for DataArrays, got dim={dim!r} and arrays without names"
         raise ValidationError(msg)
+
+
+def _require_arrays(values: Any, dim: str | None) -> None:
+    """Refuse DataArrays next to a `CompactResponse`, which has no names."""
+    if is_dataarray(values):
+        msg = "a 'CompactResponse' takes arrays; pass the DataArray's values"
+        raise ValidationError(msg)
+    _require_no_dim(dim)
 
 
 # --- summaries of a response ---
