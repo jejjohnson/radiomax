@@ -485,8 +485,10 @@ class TestCompact:
         )
         f = np.random.default_rng(1).random((5, matrix.shape[1]))
         error = np.abs(apply_response(compact, f) - f @ matrix.T)
-        # |Σ (w/s − w) f − Σ_dropped w f| ≤ 2 δ max|f|, with s = 1 − δ kept
-        assert np.all(error <= 2.0 * dropped.sum(axis=1) * np.abs(f).max())
+        # for f ≥ 0 both terms of Σ (w/s − w) f − Σ_dropped w f lie in
+        # [0, δ max f], with s = 1 − δ kept, so their difference is within δ max f
+        assert np.all(f >= 0.0)
+        assert np.all(error <= dropped.sum(axis=1) * f.max())
         assert np.all(dropped.sum(axis=1) > 0.0)
         assert compact.dense_rows.shape == (0, matrix.shape[1])
 
