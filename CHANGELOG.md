@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.16](https://github.com/jejjohnson/radiomax/compare/v0.0.15...v0.0.16) (2026-12-05)
+
+
+### Features
+
+* **radiometry:** add compact_response, per-band compact rows of a response matrix ([#94](https://github.com/jejjohnson/radiomax/issues/94)) ([46f90d5](https://github.com/jejjohnson/radiomax/commit/46f90d559500eb5f60688779a192bb1c3e7f992e)), closes [#93](https://github.com/jejjohnson/radiomax/issues/93)
+
 ## [0.0.15](https://github.com/jejjohnson/radiomax/compare/v0.0.14...v0.0.15) (2026-12-02)
 
 
