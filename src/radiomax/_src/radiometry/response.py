@@ -603,9 +603,7 @@ def _apply_compact(compact: CompactResponse, spectrum: Any) -> Any:
 
 def _apply_compact_adjoint(compact: CompactResponse, bands: Any) -> Any:
     """`apply_response_adjoint` on a `CompactResponse`: a gather by grid node."""
-    xp, (w, d, y) = floating_inputs(
-        compact.column_weights, compact.dense_rows, bands
-    )
+    xp, (w, d, y) = floating_inputs(compact.column_weights, compact.dense_rows, bands)
     n_nodes, width = w.shape
     n_bands = compact.weights.shape[0]
     if y.ndim < 1 or y.shape[-1] != n_bands:

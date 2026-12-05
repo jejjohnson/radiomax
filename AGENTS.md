@@ -71,7 +71,7 @@ Before writing a helper, a constant, a conversion or a formula, find out whether
 | `angle * pi / 180` behind a `degrees` argument, an angle modulo 360°, a root or an `atan2` whose gradient is NaN at 0 | `radiomax._src.numerics.to_radians`, `wrap_turn`; `pipekit_array.arrays.safe_sqrt`, `safe_atan2` |
 | `gain * dn + offset`, `pi * L * d**2 / (E0 * cos(sza))` or its inverse | `radiomax.radiometry.counts_to_radiance`, `radiance_to_counts`, `counts_to_reflectance`, `reflectance`, `radiance_from_reflectance` |
 | A trapezoid sum over a spectral response, a band irradiance, `E * wl**2 / 1e7` | `radiomax.radiometry.band_average`, `band_irradiance`, `trapezoid_weights`, `per_nm_to_per_cm`, `per_cm_to_per_nm` |
-| A response on another grid than its table, an interpolated response times a spectrum | `radiomax.radiometry.response_matrix` (exact, host), `apply_response`, `apply_response_adjoint`, `response_coverage` |
+| A response on another grid than its table, an interpolated response times a spectrum | `radiomax.radiometry.response_matrix` (exact, host), `compact_response` (narrow bands, kept sparse), `apply_response`, `apply_response_adjoint`, `response_coverage` |
 | A Gaussian, box or triangular response, rows normalised to 1, a band centre or width | `radiomax.radiometry.gaussian_response`, `box_response`, `triangle_response`, `sampled_response_matrix`, `band_centre`, `equivalent_width` |
 | Planck's law, a radiance per cm⁻¹ as one per µm or per GHz | `radiomax.thermal.planck_radiance`, `log_planck_radiance`, `to_per_um`, `from_per_um`, `to_per_ghz`, `from_per_ghz` |
 | A brightness temperature from a spectral radiance | `radiomax.thermal.brightness_temperature` |
