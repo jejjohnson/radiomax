@@ -795,8 +795,8 @@ wheels = [
 
 [[package]]
 name = "geophysix"
-version = "0.0.12"
-source = { git = "https://github.com/jejjohnson/geophysix?tag=v0.0.12#fd978d0b1c163fe0af0cac6cad4f3ae6cb8cbeda" }
+version = "0.0.13"
+source = { git = "https://github.com/jejjohnson/geophysix?tag=v0.0.13#5837c8d6bc4a2392a5349fe16a3d2d8faa8decfb" }
 dependencies = [
     { name = "numpy" },
     { name = "pipekit-array", extra = ["compat", "numpy"] },
@@ -2077,8 +2077,8 @@ wheels = [
 
 [[package]]
 name = "pipekit-array"
-version = "0.3.2"
-source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-evaluate-v0.4.1#3afd4d8dea19961b5e4b4091d5e9bc209f8db748" }
+version = "0.3.3"
+source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-ops-v0.4.2#796076c7f686d07018337f014cb5afcdcd340fa7" }
 dependencies = [
     { name = "pipekit-ops" },
 ]
@@ -2093,8 +2093,8 @@ numpy = [
 
 [[package]]
 name = "pipekit-ops"
-version = "0.4.0"
-source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-evaluate-v0.4.1#3afd4d8dea19961b5e4b4091d5e9bc209f8db748" }
+version = "0.4.2"
+source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-ops-v0.4.2#796076c7f686d07018337f014cb5afcdcd340fa7" }
 
 [[package]]
 name = "platformdirs"
@@ -2514,7 +2514,7 @@ wheels = [
 
 [[package]]
 name = "radiomax"
-version = "0.0.14"
+version = "0.0.16"
 source = { editable = "." }
 dependencies = [
     { name = "geophysix" },
@@ -2572,10 +2572,10 @@ typecheck = [
 
 [package.metadata]
 requires-dist = [
-    { name = "geophysix", git = "https://github.com/jejjohnson/geophysix?tag=v0.0.12" },
+    { name = "geophysix", git = "https://github.com/jejjohnson/geophysix?tag=v0.0.13" },
     { name = "jax", marker = "extra == 'jax'", specifier = ">=0.4.30" },
     { name = "numpy", specifier = ">=2.0" },
-    { name = "pipekit-array", extras = ["numpy", "compat"], git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-evaluate-v0.4.1" },
+    { name = "pipekit-array", extras = ["numpy", "compat"], git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-ops-v0.4.2" },
     { name = "xarray", marker = "extra == 'xarray'", specifier = ">=2024.6" },
 ]
 provides-extras = ["jax", "xarray"]
