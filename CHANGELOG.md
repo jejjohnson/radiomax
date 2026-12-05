@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.17](https://github.com/jejjohnson/radiomax/compare/v0.0.16...v0.0.17) (2026-12-05)
+
+
+### Bug Fixes
+
+* **deps:** geophysix v0.0.13 and pipekit at pipekit-ops-v0.4.2 ([#96](https://github.com/jejjohnson/radiomax/issues/96)) ([2aaad1a](https://github.com/jejjohnson/radiomax/commit/2aaad1acde525dff7152d1696534c9604c74ac1a))
+
 ## [0.0.16](https://github.com/jejjohnson/radiomax/compare/v0.0.15...v0.0.16) (2026-12-05)
 
 
