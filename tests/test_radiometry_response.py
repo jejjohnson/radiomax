@@ -20,11 +20,13 @@ from pipekit_array.testing import (
 
 from radiomax import ValidationError
 from radiomax.radiometry import (
+    CompactResponse,
     apply_response,
     apply_response_adjoint,
     band_average,
     band_centre,
     box_response,
+    compact_response,
     equivalent_width,
     gaussian_response,
     response_coverage,
@@ -449,6 +451,155 @@ class TestApply:
             apply_response(self.MATRIX, np.ones(51), dim="w")
         with pytest.raises(ValidationError, match="'dim' is for DataArrays"):
             apply_response_adjoint(self.MATRIX, np.ones(5), dim="w")
+
+
+class TestCompact:
+    # three narrow boxes stay sparse, a broad Gaussian stays dense
+    RESPONSES = np.vstack(
+        [
+            box_response(TABLE, CENTRES[:3], 20.0),
+            gaussian_response(TABLE, 2250.0, 300.0),
+        ]
+    )
+    MATRIX = response_matrix(RESPONSES, TABLE, TABLE[::5])
+
+    def test_threshold_zero_is_the_dense_product(self) -> None:
+        compact = compact_response(self.MATRIX, threshold=0.0)
+        assert compact.dense_bands.tolist() == [3]
+        assert compact.indices.shape[0] == 4
+        assert np.all(compact.weights[3] == 0.0)
+        assert_matches_oracle(compact.weights.sum(axis=1)[:3], np.ones(3), rtol=1e-14)
+        cube = np.random.default_rng(0).random((3, 2, self.MATRIX.shape[1]))
+        out = apply_response(compact, cube)
+        assert out.shape == (3, 2, 4)
+        assert_matches_oracle(out, cube @ self.MATRIX.T, rtol=1e-12)
+        back = apply_response_adjoint(compact, out)
+        assert back.shape == cube.shape
+        assert_matches_oracle(back, out @ self.MATRIX, rtol=1e-12)
+
+    def test_a_threshold_moves_the_product_by_the_dropped_mass(self) -> None:
+        matrix = response_matrix(NARROW, TABLE, TABLE[::2])
+        compact = compact_response(matrix, threshold=1e-3)
+        dropped = np.where(
+            matrix > 1e-3 * matrix.max(axis=1, keepdims=True), 0.0, matrix
+        )
+        f = np.random.default_rng(1).random((5, matrix.shape[1]))
+        error = np.abs(apply_response(compact, f) - f @ matrix.T)
+        # for f ≥ 0 both terms of Σ (w/s − w) f − Σ_dropped w f lie in
+        # [0, δ max f], with s = 1 − δ kept, so their difference is within δ max f
+        assert np.all(f >= 0.0)
+        assert np.all(error <= dropped.sum(axis=1) * f.max())
+        assert np.all(dropped.sum(axis=1) > 0.0)
+        assert compact.dense_rows.shape == (0, matrix.shape[1])
+
+    def test_adjoint(self) -> None:
+        for threshold in (0.0, 1e-2):
+            compact = compact_response(self.MATRIX, threshold=threshold)
+            n_bands, n_grid = self.MATRIX.shape
+            assert_adjoint(
+                lambda f, c=compact: apply_response(c, f),
+                lambda y, c=compact: apply_response_adjoint(c, y),
+                n_grid,
+                n_bands,
+            )
+
+    def test_narrow_and_broad_bands_on_a_line_by_line_grid(self) -> None:
+        # the design page's §5 (geostack docs/design/missing_operators.md): a
+        # 0.01 cm⁻¹ grid from 4,000 to 5,000 cm⁻¹, Gaussian bands cut at 10⁻⁶
+        wavenumber = np.arange(4000.0, 5000.0, 0.01)
+        centre_nm = np.asarray([2190.0, 2300.0])
+        fwhm_nm = np.asarray([180.0, 8.5])
+        centre = 1e7 / centre_nm
+        fwhm = 1e7 / (centre_nm - fwhm_nm / 2) - 1e7 / (centre_nm + fwhm_nm / 2)
+        responses = gaussian_response(wavenumber, centre, fwhm)
+        matrix = sampled_response_matrix(
+            responses, wavenumber, weights=np.full(wavenumber.size, 0.01)
+        )
+        compact = compact_response(matrix)
+        # the Sentinel-2 B12-like band keeps all 10⁵ nodes, so it stays dense
+        assert compact.dense_bands.tolist() == [0]
+        assert np.count_nonzero(compact.dense_rows) == 100_000
+        # the EMIT-like band keeps 7,174 nodes, 7 % of the grid
+        assert compact.indices.shape == (2, 7174)
+        assert np.count_nonzero(compact.weights[1]) == 7174
+        assert round(np.count_nonzero(compact.weights[1]) / wavenumber.size, 2) == 0.07
+        assert_matches_oracle(compact.weights[1].sum(), 1.0, rtol=1e-12)
+        assert_matches_oracle(compact.dense_rows.sum(axis=1), np.ones(1), rtol=1e-12)
+        spectrum = 1.0 + np.cos(wavenumber / 7.0)
+        assert_matches_oracle(
+            apply_response(compact, spectrum), matrix @ spectrum, rtol=1e-6
+        )
+
+    def test_array_kinds(self) -> None:
+        strict = pytest.importorskip("array_api_strict")
+        compact = compact_response(self.MATRIX)
+        device = strict.Device("device1")
+        f = np.random.default_rng(0).random((2, self.MATRIX.shape[1]))
+        out = apply_response(compact, strict.asarray(f, device=device))
+        assert out.device == device
+        out = np.asarray(out.to_device(strict.Device("CPU_DEVICE")))
+        assert_matches_oracle(out, apply_response(compact, f), rtol=1e-13)
+        back = apply_response_adjoint(compact, strict.asarray(out, device=device))
+        assert back.device == device
+        assert_matches_oracle(
+            np.asarray(back.to_device(strict.Device("CPU_DEVICE"))),
+            apply_response_adjoint(compact, out),
+            rtol=1e-13,
+        )
+
+    @needs_jax
+    def test_jax_traces_and_its_gradient_is_the_adjoint(self) -> None:
+        import jax
+        import jax.numpy as jnp
+
+        compact = compact_response(self.MATRIX)
+        f = jnp.asarray(np.random.default_rng(0).random(self.MATRIX.shape[1]))
+        y = jnp.arange(4.0)
+        assert_matches_oracle(
+            apply_response(compact, f),
+            apply_response(compact, np.asarray(f)),
+            rtol=1e-14,
+        )
+        _, pullback = jax.vjp(lambda x: apply_response(compact, x), f)
+        adjoint = apply_response_adjoint(compact, y)
+        assert_matches_oracle(pullback(y)[0], adjoint, rtol=1e-13)
+        assert_traces(lambda x: apply_response(compact, x), jnp.stack([f, 2 * f]))
+        assert_traces(
+            lambda z: apply_response_adjoint(compact, z), jnp.stack([y, 2 * y])
+        )
+        # a pytree, so it passes into jit as an argument with K fixed
+        jitted = jax.jit(apply_response)(compact, f)
+        assert_matches_oracle(jitted, apply_response(compact, f), rtol=1e-14)
+        leaves = jax.tree_util.tree_leaves(compact)
+        assert len(leaves) == 6
+
+    def test_bad_input_raises(self) -> None:
+        compact = compact_response(self.MATRIX)
+        assert isinstance(compact, CompactResponse)
+        with pytest.raises(ValidationError, match="do not fit"):
+            apply_response(compact, np.ones(3))
+        with pytest.raises(ValidationError, match="do not fit"):
+            apply_response_adjoint(compact, np.ones(3))
+        with pytest.raises(ValidationError, match="'dim' is for DataArrays"):
+            apply_response(compact, np.ones(self.MATRIX.shape[1]), dim="w")
+        with pytest.raises(ValidationError, match=r"must be \(B, G\)"):
+            compact_response(self.MATRIX[0])
+        with pytest.raises(ValidationError, match="non-negative"):
+            compact_response(-self.MATRIX)
+        with pytest.raises(ValidationError, match=r"\[1\]"):
+            compact_response(np.asarray([[1.0, 0.0], [0.0, 0.0]]))
+        with pytest.raises(ValidationError, match="threshold"):
+            compact_response(self.MATRIX, threshold=1.0)
+
+    def test_dataarrays_are_refused(self) -> None:
+        xr = pytest.importorskip("xarray")
+        matrix = xr.DataArray(self.MATRIX, dims=("band", "lam"))
+        with pytest.raises(ValidationError, match="takes arrays"):
+            compact_response(matrix)
+        compact = compact_response(self.MATRIX)
+        spectrum = xr.DataArray(np.ones(self.MATRIX.shape[1]), dims=("lam",))
+        with pytest.raises(ValidationError, match="takes arrays"):
+            apply_response(compact, spectrum)
 
 
 class TestSummaries:

@@ -19,6 +19,7 @@ SECOND = strict.Device("device1")
 
 #: Functions that return NumPy whatever they are given, or take no array.
 HOST_ONLY = {
+    "compact_response",
     "response_coverage",
     "response_matrix",
     "scan_angles",
