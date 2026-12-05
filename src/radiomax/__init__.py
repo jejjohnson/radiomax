@@ -22,7 +22,7 @@ from __future__ import annotations
 from radiomax.exceptions import BackendError, RadiomaxError, ValidationError
 
 
-__version__ = "0.0.15"
+__version__ = "0.0.16"
 
 __all__ = [
     "BackendError",
