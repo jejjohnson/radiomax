@@ -168,8 +168,8 @@ def _jax_solver(iterations: int, method: str) -> Callable[..., Any]:
     Built on the first JAX call, so JAX is imported only when its arrays are
     given.
     """
-    import jax
-    import jax.numpy as jnp
+    import jax  # ty: ignore[unresolved-import]
+    import jax.numpy as jnp  # ty: ignore[unresolved-import]
 
     @jax.custom_jvp
     def solve(
