@@ -183,7 +183,7 @@ def _lagrange(
     # the window [k₀, k₀ + 8) centred on t, moved inside the table at its ends
     above = xp.searchsorted(nodes, time)
     first = xp.clip(above - order // 2, 0, count - order)
-    window = xp.expand_dims(first, axis=-1) + xp.arange(order, dtype=first.dtype)
+    window = xp.stack([first + j for j in range(order)], axis=-1)
     flat = xp.reshape(window, (-1,))
     n = time.shape[0]
     window_time = xp.reshape(xp.take(nodes, flat), (n, order))

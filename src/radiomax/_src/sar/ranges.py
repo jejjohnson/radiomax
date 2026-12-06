@@ -68,7 +68,8 @@ def ground_range(
     with the coefficients cᵢ and the origin r₀ of the set nearest in azimuth
     time, as a Sentinel-1 GRD annotation gives them (``srgrCoefficients`` and
     ``sr0`` of its coordinate conversion list). g is measured on the ellipsoid
-    from the image's first column.
+    from the image's first column. Sentinel-1's high-order coefficients reach
+    10⁻³⁸ m m⁻⁸, below float32's normal range, so the sets need float64.
 
     Args:
         slant: r, the slant range, m, shape (...).

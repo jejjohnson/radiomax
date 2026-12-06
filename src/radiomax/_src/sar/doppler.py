@@ -102,7 +102,7 @@ def zero_doppler_time(
     if initial is None:
         # (t₀ + t_last)/2
         middle = (orbit_time[0] + orbit_time[-1]) / 2.0
-        start = middle * xp.ones(points.shape[0], dtype=points.dtype)
+        start = xp.zeros_like(points[:, 0]) + middle
     else:
         start = xp.reshape(xp.broadcast_to(arrays[4], shape), (-1,))
     if array_api_compat.is_jax_namespace(xp):

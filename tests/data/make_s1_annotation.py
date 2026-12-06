@@ -84,11 +84,15 @@ def main(annotation: Path, item: str, out: Path) -> None:
         "ground_spacing": float(image.findtext("rangePixelSpacing", "")),
         "number_of_lines": int(image.findtext("numberOfLines", "")),
         "number_of_samples": int(image.findtext("numberOfSamples", "")),
-        "srgr_time": [_seconds(c.findtext("azimuthTime", ""), epoch) for c in conversions],
+        "srgr_time": [
+            _seconds(c.findtext("azimuthTime", ""), epoch) for c in conversions
+        ],
         "srgr_origin": [float(c.findtext("sr0", "")) for c in conversions],
         "srgr_coefficients": [_floats(c, "srgrCoefficients") for c in conversions],
         "grid_time": [_seconds(g.findtext("azimuthTime", ""), epoch) for g in grid],
-        "grid_slant_range_time": [float(g.findtext("slantRangeTime", "")) for g in grid],
+        "grid_slant_range_time": [
+            float(g.findtext("slantRangeTime", "")) for g in grid
+        ],
         "grid_line": [float(g.findtext("line", "")) for g in grid],
         "grid_pixel": [float(g.findtext("pixel", "")) for g in grid],
         "grid_latitude": [float(g.findtext("latitude", "")) for g in grid],
