@@ -133,6 +133,11 @@ docstring-code-line-length = 72
 [tool.ty.environment]
 python-version = "3.12"
 
+# JAX is an extra, imported inside functions only when JAX arrays arrive; the
+# typecheck job installs no extras.
+[tool.ty.analysis]
+allowed-unresolved-imports = ["jax", "jax.**"]
+
 [tool.pytest.ini_options]
 # `src/radiomax` is a testpath so that --doctest-modules collects the
 # ``Examples:`` blocks in every Google-style docstring. They are executable
