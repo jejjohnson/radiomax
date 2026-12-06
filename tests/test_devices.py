@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import inspect
 from collections.abc import Callable, Iterator
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from typing import Any
 
 import array_api_strict as strict
@@ -30,6 +30,24 @@ Make = Callable[..., Any]
 GOES = {"lon_0": 0.0, "height": 35_786_023.0, "sweep": "x"}
 SATELLITE = (42_164_160.0, 0.0, 0.0)
 GRID = (2100.0, 2200.0, 2300.0, 2400.0)
+#: A sensor flying along x at 7 km/s, 700 km up: times, positions, velocities
+ORBIT = (
+    [0.0, 10.0, 20.0],
+    [[0.0, 0.0, 7e5], [7e4, 0.0, 7e5], [1.4e5, 0.0, 7e5]],
+    [[7e3, 0.0, 0.0]] * 3,
+)
+SRGR = ([0.0, 20.0], [7e5, 7e5], [[0.0, 2.0], [0.0, 2.0]])
+GRD = SimpleNamespace(
+    orbit_time=ORBIT[0],
+    orbit_position=ORBIT[1],
+    orbit_velocity=ORBIT[2],
+    first_line_time=0.0,
+    azimuth_interval=0.002,
+    ground_spacing=10.0,
+    srgr_time=SRGR[0],
+    srgr_origin=SRGR[1],
+    srgr_coefficients=SRGR[2],
+)
 
 
 def _matrix(make: Make) -> Any:
@@ -178,8 +196,13 @@ CALLS: dict[str, Callable[[Make], Any]] = {
     "beta0_to_sigma0": lambda m: sar.beta0_to_sigma0(m([0.1, 0.2]), 40.0),
     "dn_to_backscatter": lambda m: sar.dn_to_backscatter(m([100.0, 200.0]), 300.0),
     "gamma0_to_sigma0": lambda m: sar.gamma0_to_sigma0(m([0.1, 0.2]), 40.0),
+    "ground_range": lambda m: sar.ground_range(m([7.1e5, 7.2e5]), 5.0, *SRGR),
+    "orbit_state": lambda m: sar.orbit_state(m([5.0, 12.0]), *ORBIT),
+    "radar_coordinates": lambda m: sar.radar_coordinates(m([7e4, 3e5, 0.0]), GRD),
     "sigma0_to_beta0": lambda m: sar.sigma0_to_beta0(m([0.1, 0.2]), 40.0),
     "sigma0_to_gamma0": lambda m: sar.sigma0_to_gamma0(m([0.1, 0.2]), 40.0),
+    "slant_range": lambda m: sar.slant_range(m([7e4, 3e5, 0.0]), [7e4, 0.0, 7e5]),
+    "zero_doppler_time": lambda m: sar.zero_doppler_time(m([7e4, 3e5, 0.0]), *ORBIT),
 }
 
 
