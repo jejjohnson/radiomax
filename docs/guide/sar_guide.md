@@ -102,3 +102,36 @@ At zero Doppler, the slant range is $r = \lVert \vect{S}(t) - \vect{P} \rVert$ (
 ```
 
 The annotation is any object with these fields; the Sentinel-1 reader's is one. On a real Sentinel-1A GRD product the column of every point of the geolocation grid comes back within 0.02 pixel, and the azimuth time within 4 μs of the grid's.
+
+## Terrain flattening
+
+The ellipsoid's incidence leaves the terrain in the image: slopes facing the sensor come out too bright. The GeoStack's design prototype measured the ellipsoid $\gamma^0$ (above) against a true $\gamma^0 = 1$ on a 1500 m Gaussian hill at 35° of incidence: within 0.05 dB on flat ground, but −8.1 to +2.9 dB on the slopes outside layover and +10.2 to +15.2 dB in layover.
+
+With $\hat{\vect{\ell}} = (\vect{S} - \vect{P})/r$ the line of sight, $\hat{\vect{v}}$ the along-track direction and $\hat{\vect{n}}_T$ the terrain's normal, [`local_angles`](xref:api#radiomax.sar.local_angles) gives the local incidence angle $\theta_{loc}$ and the projection angle $\psi$,
+
+$$
+\cos\theta_{loc} = \hat{\vect{n}}_T \cdot \hat{\vect{\ell}}
+$$
+
+$$
+\cos\psi = \hat{\vect{n}}_T \cdot \frac{\hat{\vect{v}} \times \hat{\vect{\ell}}}{\lVert \hat{\vect{v}} \times \hat{\vect{\ell}} \rVert}
+$$
+
+and on flat ground $\theta_{loc}$ is the ellipsoid incidence $\theta$ and $\psi = 90° - \theta$. Ulander's correction is $\gamma^0_T = \beta^0 \cos\psi / \cos\theta_{loc}$, which is cheap but counts a facet once per pixel, so it cannot share out the power of a layover pixel among the facets that fall into it.
+
+Small's area projection divides by the area the terrain presents to the radar instead. [`facet_area`](xref:api#radiomax.sar.facet_area) gives each DEM cell's area $a$ and normal from its four corners (four triangles around the cell's centre, as ISCE3 splits it), and [`gamma_area`](xref:api#radiomax.sar.gamma_area) projects it onto the plane normal to the line of sight, $a \cos\theta_{loc}$, zero for a facet facing away. With $\mat{H}$ the geocoding plan, the matrix that reads radar pixels into DEM cells, the area of each radar pixel is the adjoint read-out of the facets' projected areas,
+
+$$
+\vect{A}_\gamma = \mat{H}^\top \left(\vect{a} \odot \cos\gvect{\theta}_{loc}\right)
+$$
+
+and the flattened backscatter is $\gamma^0_T = \beta^0 A_\beta / A_\gamma$, with $A_\beta$ the radar pixel's area in the slant-range plane. In layover the sum adds the areas of every facet in the pixel, so their pooled power is shared out rather than counted once per facet. radiomax gives the per-facet terms; $\mat{H}$ and its adjoint are the geocoding plan's, in geoops. On flat ground both corrections reduce to $\beta^0 \tan\theta$:
+
+```python
+>>> theta, psi = sar.local_angles(
+...     [0.0, 0.0, 0.0], [0.0, 7e5, 7e5], [7e3, 0.0, 0.0], [0.0, 0.0, 1.0]
+... )
+>>> area = 900.0
+>>> float(round(0.2 * area * np.cos(np.deg2rad(psi)) / sar.gamma_area(area, theta), 9))
+0.2
+```
