@@ -24,7 +24,7 @@ dependencies = [
     # constants, the ellipsoid and Earth-centred coordinates
     "geophysix>=0.0.10",
     # the array backend, pipekit_array.arrays; compat is array-api-compat
-    "pipekit-array[numpy,compat]>=0.2.0",
+    "pipekit-array[numpy,compat]>=0.3.4",
 ]
 
 [project.optional-dependencies]
@@ -95,7 +95,15 @@ docs = [
 geophysix = { git = "https://github.com/jejjohnson/geophysix", tag = "v0.0.13" }
 # pipekit neither (jejjohnson/pipekit#247). Every package of the stack pins its
 # packages to one tag: uv refuses two refs of one repository.
-pipekit-array = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-array", tag = "pipekit-ops-v0.4.2" }
+pipekit-array = { git = "https://github.com/jejjohnson/pipekit", subdirectory = "packages/pipekit-array", tag = "pipekit-array-v0.3.4" }
+
+[tool.uv]
+# geophysix v0.0.13 sources pipekit-array at pipekit-ops-v0.4.2, which uv sees
+# as a conflicting URL; hold the whole graph on radiomax's tag, which brings
+# cumulative_max (drop this once geophysix pins pipekit-array-v0.3.4 or later).
+override-dependencies = [
+    "pipekit-array[numpy,compat] @ git+https://github.com/jejjohnson/pipekit@pipekit-array-v0.3.4#subdirectory=packages/pipekit-array",
+]
 
 [build-system]
 requires = ["hatchling"]

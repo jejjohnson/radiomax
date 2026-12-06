@@ -27,6 +27,20 @@ HOST_ONLY = {
     "utc_day_seconds",
 }
 
+#: Functions whose dependency passes an array of the library to ``asarray``:
+#: pipekit-array 0.3.4's ``cumulative_max`` does. Their results are booleans,
+#: so no gradient is lost; strict, so that the mark goes when the fix lands.
+REBUILDS = {"profile_masks"}
+
+#: Functions that return steps or masks, so no gradient reaches their input.
+STEPS = {
+    "active_layover",
+    "box_response",
+    "geostationary_on_earth",
+    "layover_shadow_mask",
+    "profile_masks",
+}
+
 Make = Callable[..., Any]
 GOES = {"lon_0": 0.0, "height": 35_786_023.0, "sweep": "x"}
 SATELLITE = (42_164_160.0, 0.0, 0.0)
@@ -200,16 +214,23 @@ CALLS: dict[str, Callable[[Make], Any]] = {
     "wet_troposphere_correction": lambda m: altimetry.wet_troposphere_correction(
         m([10.0, 25.0]), 275.0
     ),
+    "active_layover": lambda m: sar.active_layover(m([20.0, 40.0]), 35.0),
     "beta0_to_sigma0": lambda m: sar.beta0_to_sigma0(m([0.1, 0.2]), 40.0),
     "dn_to_backscatter": lambda m: sar.dn_to_backscatter(m([100.0, 200.0]), 300.0),
     "facet_area": lambda m: sar.facet_area(_grid(m)),
     "gamma0_to_sigma0": lambda m: sar.gamma0_to_sigma0(m([0.1, 0.2]), 40.0),
     "gamma_area": lambda m: sar.gamma_area(m([900.0, 400.0]), 30.0),
     "ground_range": lambda m: sar.ground_range(m([7.1e5, 7.2e5]), 5.0, *SRGR),
+    "layover_shadow_mask": lambda m: sar.layover_shadow_mask(
+        m([0.0, 1.0, 1.0]), [1.0, 0.0, 1.0]
+    ),
     "local_angles": lambda m: sar.local_angles(
         m([7e4, 3e5, 0.0]), [7e4, 0.0, 7e5], [7e3, 0.0, 0.0], [0.0, 0.0, 1.0]
     ),
     "orbit_state": lambda m: sar.orbit_state(m([5.0, 12.0]), *ORBIT),
+    "profile_masks": lambda m: sar.profile_masks(
+        m([0.50, 0.52, 0.51, 0.53]), [800.0, 805.0, 803.0, 810.0]
+    ),
     "radar_coordinates": lambda m: sar.radar_coordinates(m([7e4, 3e5, 0.0]), GRD),
     "sigma0_to_beta0": lambda m: sar.sigma0_to_beta0(m([0.1, 0.2]), 40.0),
     "sigma0_to_gamma0": lambda m: sar.sigma0_to_gamma0(m([0.1, 0.2]), 40.0),
@@ -242,7 +263,20 @@ def test_the_result_is_on_the_inputs_device(name: str) -> None:
         assert output.device == SECOND
 
 
-@pytest.mark.parametrize("name", CALLS)
+@pytest.mark.parametrize(
+    "name",
+    [
+        pytest.param(
+            name,
+            marks=pytest.mark.xfail(
+                strict=True, reason="pipekit-array's cumulative_max calls asarray"
+            ),
+        )
+        if name in REBUILDS
+        else name
+        for name in CALLS
+    ],
+)
 def test_an_array_of_the_library_is_never_rebuilt(
     name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -276,8 +310,8 @@ def test_torch_keeps_the_graph(name: str) -> None:
     outputs = [o for o in _outputs(CALLS[name](make)) if o.is_floating_point()]
     (leaf,) = leaves
     assert leaf.requires_grad
-    if name in {"box_response", "geostationary_on_earth"}:
-        # a step and a mask: no gradient reaches the input
+    if name in STEPS:
+        # steps and masks: no gradient reaches the input
         return
     sum(output.sum() for output in outputs if output.requires_grad).backward()
     assert leaf.grad is not None
