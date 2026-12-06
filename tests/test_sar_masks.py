@@ -60,6 +60,7 @@ class TestTheHills:
     ) -> None:
         line = hill_line(height, width, incidence)
         slope = np.rad2deg(np.arctan(np.gradient(line["z"], STEP)))
+        # on flat ground the incidence at a cell is its look angle
         rule = active_layover(slope, np.rad2deg(line["look"]))
         # ∂r/∂x ≤ 0, as the prototype differentiates it
         falling = np.gradient(line["slant"], STEP) <= 0
@@ -76,10 +77,10 @@ class TestTheHills:
         assert percent(hidden, line["hill"]) == pytest.approx(shadow, abs=0.05)
         # every active sample is in layover
         assert not (rule & ~layover).any()
-        # passive: the table rounds to 0.1 %; measured 0.07 and 0.13 % from
-        # the prototype's unrounded fractions on the two 1500 m hills (1 and 2
-        # of 1529 cells), 0.16 % from the rounded 5.6 %, and equal on the
-        # others; see the next test
+        # passive: the table rounds to 0.1 %; on the two 1500 m hills this is
+        # 0.065 and 0.131 % above the prototype's unrounded 14.846 and 5.625 %
+        # (1 and 2 of 1529 cells), 0.16 % above the rounded 5.6 %, and equal on
+        # the others; see the next test
         got = percent(layover & ~rule, line["hill"])
         assert got == pytest.approx(passive, abs=0.2)
 
@@ -179,6 +180,48 @@ class TestBitmask:
 
 
 class TestActiveLayover:
+    def test_curved_earth_compares_with_the_incidence(self) -> None:
+        # a sphere of radius R with the sensor H above it, at 35° of incidence
+        radius, height = 6_371_000.0, 693_000.0
+        incidence = np.deg2rad(35.0)
+        # sine rule: sin α / R = sin θ / (R + H); α = 31.15°
+        look = np.arcsin(radius * np.sin(incidence) / (radius + height))
+        # the angle at the Earth's centre between the sensor and the target
+        centre = incidence - look
+        sensor = np.asarray([0.0, radius + height])
+        # a Gaussian hill (1500 m, σ = 1000 m) along the great circle, every 5 m
+        along = np.arange(-15_000.0, 15_000.0, 5.0)
+        angle = centre + along / radius
+        z = 1500.0 * np.exp(-0.5 * (along / 1000.0) ** 2)
+        dz = -along / 1000.0**2 * z * radius
+        up = np.stack([np.sin(angle), np.cos(angle)], axis=-1)
+        east = np.stack([np.cos(angle), -np.sin(angle)], axis=-1)
+        point = (radius + z)[:, None] * up
+        tangent = dz[:, None] * up + (radius + z)[:, None] * east
+        sight = sensor - point
+        slant = np.linalg.norm(sight, axis=-1)
+        # ∂r/∂x, exactly, and the slope above the local horizontal
+        falling = -(sight * tangent).sum(axis=-1) / slant <= 0
+        slope = np.rad2deg(np.arctan(dz / (radius + z)))
+        at_target = np.rad2deg(np.arccos((up * sight).sum(axis=-1) / slant))
+        at_sensor = np.rad2deg(np.arccos(-(point - sensor)[:, 1] / slant))
+        assert falling.any()
+        assert (active_layover(slope, at_target) == falling).all()
+        # the look angle at the sensor flags cells whose range still grows
+        assert (active_layover(slope, at_sensor) & ~falling).any()
+        # one facet on the sphere at θ = 35°: β = 32° and 34° lie between α
+        # and θ, and the slant range still grows along them
+        foot_up = np.asarray([np.sin(centre), np.cos(centre)])
+        foot_east = np.asarray([np.cos(centre), -np.sin(centre)])
+        foot = radius * foot_up
+        for beta in (32.0, 34.0):
+            step = np.cos(np.deg2rad(beta)) * foot_east
+            step = step + np.sin(np.deg2rad(beta)) * foot_up
+            change = (foot - sensor) @ step / np.linalg.norm(foot - sensor)
+            assert change > 0
+            assert not active_layover(beta, np.rad2deg(incidence))
+            assert active_layover(beta, np.rad2deg(look))
+
     def test_radians(self) -> None:
         got = active_layover(np.deg2rad([20.0, 40.0]), np.deg2rad(35.0), degrees=False)
         assert got.tolist() == [False, True]

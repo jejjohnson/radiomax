@@ -26,23 +26,31 @@ __all__ = [
 
 @elementwise()
 def active_layover(
-    slope_towards_sensor: Any, look_angle: Any, *, degrees: bool = True
+    slope_towards_sensor: Any, incidence_angle: Any, *, degrees: bool = True
 ) -> Any:
     """Whether a facet is in active layover, by the slope rule.
 
-    active layover ⇔ β ≥ α
+    active layover ⇔ β ≥ θ
 
     with β the terrain's slope towards the sensor in the range direction (the
     angle by which it rises away from the sensor, arctan ∂z/∂x, x the ground
-    range) and α the look angle from the sensor's vertical. There the slant
-    range does not grow with the ground range, ∂r/∂x ≤ 0, so the facet's top
-    is imaged before its foot. The rule needs no neighbours; passive layover
-    and shadow do (`profile_masks`).
+    range and z the height above the ellipsoid) and θ the ellipsoid incidence
+    at the facet: the angle between the line of sight and the ellipsoid's
+    normal there. A step along the facet changes the slant range by
+    sin(θ − β) per metre, so where β ≥ θ the slant range does not grow with the
+    ground range, ∂r/∂x ≤ 0, and the facet's top is imaged before its foot.
+    On a curved Earth θ is larger than the look angle α at the sensor, by the
+    angle between the sensor's nadir and the facet seen from the Earth's
+    centre (about 4° at 35° of incidence from 693 km), so α in place of θ
+    flags slopes between the two that are not in layover. The rule needs no
+    neighbours; passive layover and shadow do (`profile_masks`).
 
     Args:
         slope_towards_sensor: β, degrees (radians with ``degrees=False``);
             negative on a slope facing away.
-        look_angle: α, degrees (radians with ``degrees=False``).
+        incidence_angle: θ, the ellipsoid incidence at the facet, degrees
+            (radians with ``degrees=False``); not the look angle at the
+            sensor.
         degrees: Whether the angles are in degrees.
 
     Returns:
@@ -53,12 +61,12 @@ def active_layover(
         >>> active_layover([10.0, 35.0, 50.0, -60.0], 35.0).tolist()
         [False, True, True, False]
     """
-    xp, (slope_towards_sensor, look_angle) = floating_inputs(
-        slope_towards_sensor, look_angle
+    xp, (slope_towards_sensor, incidence_angle) = floating_inputs(
+        slope_towards_sensor, incidence_angle
     )
     slope = to_radians(slope_towards_sensor, xp, degrees=degrees)
-    look = to_radians(look_angle, xp, degrees=degrees)
-    return slope >= look
+    incidence = to_radians(incidence_angle, xp, degrees=degrees)
+    return slope >= incidence
 
 
 def profile_masks(look_angle_profile: Any, range_profile: Any) -> tuple[Any, Any]:
@@ -69,7 +77,9 @@ def profile_masks(look_angle_profile: Any, range_profile: Any) -> tuple[Any, Any
     shadow at j ⇔ α_j < max_{k<j} α_k
 
     along each line, its samples ordered from near range to far range, with r
-    the slant range and α the look angle from the sensor's vertical. A sample
+    the slant range and α the look angle from the sensor's vertical, the
+    angle that orders what the sensor sees, so shadow is right on a curved
+    Earth as well. A sample
     is in layover when another sample of its line is imaged at the same slant
     range: active layover, where the range falls as the ground range grows,
     and passive layover, where a sample nearer or farther away shares a range

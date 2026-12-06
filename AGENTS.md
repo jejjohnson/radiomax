@@ -82,7 +82,7 @@ Before writing a helper, a constant, a conversion or a formula, find out whether
 | `(dn / lut) ** 2`, `beta0 * sin(incidence)`, `sigma0 / cos(incidence)` | `radiomax.sar.dn_to_backscatter`, `beta0_to_sigma0`, `sigma0_to_gamma0` and their inverses |
 | An orbit between state vectors, a zero-Doppler solve, a slant range, a slant-to-ground polynomial, a SAR pixel's line and column | `radiomax.sar.orbit_state`, `zero_doppler_time`, `slant_range`, `ground_range`, `radar_coordinates` |
 | A local incidence or projection angle, a DEM cell's area or normal, `area * cos(local_incidence)` | `radiomax.sar.local_angles`, `facet_area`, `gamma_area` |
-| A slope-versus-look layover test, a running maximum along a range line for shadow, ISCE3's 1/2/3 bitmask | `radiomax.sar.active_layover`, `profile_masks`, `layover_shadow_mask` |
+| A slope-versus-incidence layover test, a running maximum along a range line for shadow, ISCE3's 1/2/3 bitmask | `radiomax.sar.active_layover`, `profile_masks`, `layover_shadow_mask` |
 | An altimeter's dry, wet or ionospheric correction, an inverse barometer, `altitude - (range + corrections)` | `radiomax.altimetry.dry_troposphere_correction`, `wet_troposphere_correction`, `ionosphere_correction`, `dual_frequency_ionosphere_correction`, `inverse_barometer`, `sea_surface_height` |
 | A formula's coefficients as a sequence, an array or a DataArray | `unpack_coefficients` from `radiomax._src.retrievals.coefficients` |
 | A frozen record that must be a JAX pytree | `@register_record` from `pipekit_array.arrays` |
