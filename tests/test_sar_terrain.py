@@ -84,6 +84,8 @@ def hill_line(
         "theta": theta,
         "psi": psi,
         "hill": z[:-1] > 1.0,
+        "across": across,
+        "z": z,
     }
 
 
@@ -270,17 +272,33 @@ class TestGammaArea:
 class TestTheHill:
     @pytest.mark.slow
     def test_ulander_and_small_outside_layover(self) -> None:
-        # β⁰ is made by the area model with γ⁰ = 1 everywhere, so Small's
-        # A_β/A_γ gives 1 back, and Ulander's cos ψ / cos θ_loc is compared
-        # with it bin by bin
+        # β⁰ is made with γ⁰ = 1 everywhere by an independent 2-D area model:
+        # each segment of the profile, 1 m wide along track, returns its
+        # length times the cosine between its normal and the line of sight.
+        # Small's γ⁰_T divides it by radiomax's A_γ (facet_area, local_angles,
+        # gamma_area), so it gives 1 only if those agree with the 2-D model;
+        # Ulander's cos ψ / cos θ_loc is then compared with it bin by bin.
         line = hill_line(1500.0, 1000.0, 35.0, step=0.25, half_width=6000.0)
         visible = line["look"] >= np.maximum.accumulate(line["look"]) - 1e-12
-        a_gamma = np.where(visible, gamma_area(line["area"], line["theta"]), 0.0)
+        # --- β⁰ from the 2-D profile, with NumPy only ---
+        run = np.diff(line["across"])
+        rise = np.diff(line["z"])
+        length = np.hypot(run, rise)
+        # n̂ = (−Δz, Δx)/L, pointing up
+        normal_x, normal_z = -rise / length, run / length
+        middle_x = (line["across"][:-1] + line["across"][1:]) / 2.0
+        middle_z = (line["z"][:-1] + line["z"][1:]) / 2.0
+        to_x, to_z = -middle_x, HEIGHT - middle_z
+        distance = np.hypot(to_x, to_z)
+        cosine = (normal_x * to_x + normal_z * to_z) / distance
+        returned = np.where(visible & (cosine > 0), length * 1.0 * cosine, 0.0)
         # slant bins of 10 m; A_β = 1 m along track × 10 m
         bins = np.floor((line["slant"] - line["slant"].min()) / 10.0).astype(int)
         a_beta = 10.0
+        beta0 = np.bincount(bins, weights=returned) / a_beta
+        # --- Small: A_γ = Hᵀ (a ⊙ cos θ_loc), H reading each bin into its facets ---
+        a_gamma = np.where(visible, gamma_area(line["area"], line["theta"]), 0.0)
         power = np.bincount(bins, weights=a_gamma)
-        beta0 = power / a_beta
         small = beta0 * a_beta / np.where(power > 0, power, 1.0)
         # Ulander per bin, with the area-weighted cosines of its visible facets
         weight = np.where(visible, line["area"], 0.0)
@@ -296,7 +314,8 @@ class TestTheHill:
         # whole bins only, and none that holds a facet facing away
         keep = (counts > 0) & (power > 0) & ~layover & (total > 0)
         keep[[0, -1]] = False
-        assert_matches_oracle(small[keep], np.ones(keep.sum()), rtol=1e-12)
+        # measured: the largest |γ⁰_T − 1| is 2.0e-10 (8.9e-10 dB)
+        assert_matches_oracle(small[keep], np.ones(keep.sum()), rtol=1e-8)
         gap_db = np.abs(10.0 * np.log10(ulander[keep] / small[keep]))
         # measured: 0.127 dB at worst and 0.020 dB in the median over the 675
         # bins kept (see the PR)
