@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.0.18](https://github.com/jejjohnson/radiomax/compare/v0.0.17...v0.0.18) (2026-12-06)
+
+
+### Features
+
+* **sar:** add layover and shadow masks with the ISCE3 bitmask ([#104](https://github.com/jejjohnson/radiomax/issues/104)) ([65c78b0](https://github.com/jejjohnson/radiomax/commit/65c78b09c622e66c0f6f25666518c2799fb83b22))
+* **sar:** add range-Doppler geometry: orbit read-out, zero-Doppler time, ranges and radar coordinates ([#102](https://github.com/jejjohnson/radiomax/issues/102)) ([c5d2ced](https://github.com/jejjohnson/radiomax/commit/c5d2ced583398e06148fd7c73f407b30411de123))
+* **sar:** add terrain flattening: local angles, facet areas and the area-projection gamma area ([#103](https://github.com/jejjohnson/radiomax/issues/103)) ([a7343c8](https://github.com/jejjohnson/radiomax/commit/a7343c834d5456df2c31011e0a3486da984891f0))
+
 ## [0.0.17](https://github.com/jejjohnson/radiomax/compare/v0.0.16...v0.0.17) (2026-12-05)
 
 
