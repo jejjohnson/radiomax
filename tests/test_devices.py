@@ -32,6 +32,15 @@ HOST_ONLY = {
 #: so no gradient is lost; strict, so that the mark goes when the fix lands.
 REBUILDS = {"profile_masks"}
 
+#: Functions that return steps or masks, so no gradient reaches their input.
+STEPS = {
+    "active_layover",
+    "box_response",
+    "geostationary_on_earth",
+    "layover_shadow_mask",
+    "profile_masks",
+}
+
 Make = Callable[..., Any]
 GOES = {"lon_0": 0.0, "height": 35_786_023.0, "sweep": "x"}
 SATELLITE = (42_164_160.0, 0.0, 0.0)
@@ -301,8 +310,8 @@ def test_torch_keeps_the_graph(name: str) -> None:
     outputs = [o for o in _outputs(CALLS[name](make)) if o.is_floating_point()]
     (leaf,) = leaves
     assert leaf.requires_grad
-    if name in {"box_response", "geostationary_on_earth"}:
-        # a step and a mask: no gradient reaches the input
+    if name in STEPS:
+        # steps and masks: no gradient reaches the input
         return
     sum(output.sum() for output in outputs if output.requires_grad).backward()
     assert leaf.grad is not None

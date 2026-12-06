@@ -4,7 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from pipekit_array.arrays import cumulative_max, floating_inputs, like, namespace_of
+from pipekit_array.arrays import (
+    cumulative_max,
+    floating_inputs,
+    like,
+    namespace_of,
+    stop_gradient,
+)
 from pipekit_array.kernels import elementwise
 
 from radiomax._src.numerics import to_radians
@@ -111,6 +117,10 @@ def profile_masks(look_angle_profile: Any, range_profile: Any) -> tuple[Any, Any
             f"(..., samples), got {look_angle_profile.shape} and {range_profile.shape}"
         )
         raise ValidationError(msg)
+    # the masks are steps, so no derivative goes through them; holding the
+    # inputs constant also keeps torch from detaching the caller's tensors
+    look_angle_profile = stop_gradient(look_angle_profile)
+    range_profile = stop_gradient(range_profile)
     # max_{k<j} r_k: the farthest range before each sample
     farthest_before = _exclusive_max(range_profile, reverse=False)
     # min_{k>j} r_k = −max_{k>j} (−r_k): the nearest range after it
