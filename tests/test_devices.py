@@ -7,6 +7,7 @@ from collections.abc import Callable, Iterator
 from types import ModuleType, SimpleNamespace
 from typing import Any
 
+import array_api_compat
 import array_api_strict as strict
 import pytest
 from _backends import HAS_TORCH
@@ -53,6 +54,12 @@ GRD = SimpleNamespace(
 def _matrix(make: Make) -> Any:
     """(2, 4) responses."""
     return make([[0.1, 0.8, 0.4, 0.2], [0.2, 0.3, 0.9, 0.1]])
+
+
+def _grid(make: Make) -> Any:
+    """A 2 × 2 grid of vertices, (2, 2, 3)."""
+    flat = make([0, 0, 1e3, 0, 30, 1e3, 30, 0, 1e3, 30, 30, 1e3])
+    return array_api_compat.array_namespace(flat).reshape(flat, (2, 2, 3))
 
 
 #: A call of each function, whose first array comes from ``make``. The other
@@ -195,8 +202,13 @@ CALLS: dict[str, Callable[[Make], Any]] = {
     ),
     "beta0_to_sigma0": lambda m: sar.beta0_to_sigma0(m([0.1, 0.2]), 40.0),
     "dn_to_backscatter": lambda m: sar.dn_to_backscatter(m([100.0, 200.0]), 300.0),
+    "facet_area": lambda m: sar.facet_area(_grid(m)),
     "gamma0_to_sigma0": lambda m: sar.gamma0_to_sigma0(m([0.1, 0.2]), 40.0),
+    "gamma_area": lambda m: sar.gamma_area(m([900.0, 400.0]), 30.0),
     "ground_range": lambda m: sar.ground_range(m([7.1e5, 7.2e5]), 5.0, *SRGR),
+    "local_angles": lambda m: sar.local_angles(
+        m([7e4, 3e5, 0.0]), [7e4, 0.0, 7e5], [7e3, 0.0, 0.0], [0.0, 0.0, 1.0]
+    ),
     "orbit_state": lambda m: sar.orbit_state(m([5.0, 12.0]), *ORBIT),
     "radar_coordinates": lambda m: sar.radar_coordinates(m([7e4, 3e5, 0.0]), GRD),
     "sigma0_to_beta0": lambda m: sar.sigma0_to_beta0(m([0.1, 0.2]), 40.0),
