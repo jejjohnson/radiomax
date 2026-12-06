@@ -169,24 +169,38 @@ class TestOrbitState:
 
     def test_hermite_reproduces_a_cubic(self) -> None:
         nodes = np.asarray([0.0, 3.0, 4.5, 10.0])
-        coefficients = np.asarray([[1.0, -2.0, 0.5], [3.0, 0.1, -1.0], [0.2, 0.0, 2.0]])
+        coefficients = np.asarray(
+            [[1.0, -2.0, 0.5], [3.0, 0.1, -1.0], [-0.4, 0.3, 0.05], [0.2, 0.0, 2.0]]
+        )
 
         def cubic(t):
             # S(t) = c₀ + c₁ t + c₂ t² + c₃ t³, per axis
             t = t[:, None]
-            return coefficients[0] + coefficients[1] * t + coefficients[2] * t**3
+            return (
+                coefficients[0]
+                + coefficients[1] * t
+                + coefficients[2] * t**2
+                + coefficients[3] * t**3
+            )
 
         def slope(t):
+            # V(t) = c₁ + 2 c₂ t + 3 c₃ t²
             t = t[:, None]
-            return coefficients[1] + 3.0 * coefficients[2] * t**2
+            return (
+                coefficients[1]
+                + 2.0 * coefficients[2] * t
+                + 3.0 * coefficients[3] * t**2
+            )
+
+        def curvature(t):
+            # A(t) = 2 c₂ + 6 c₃ t
+            return 2.0 * coefficients[2] + 6.0 * coefficients[3] * t[:, None]
 
         t = np.linspace(-1.0, 11.0, 37)
         s, v, a = orbit_state(t, nodes, cubic(nodes), slope(nodes))
         assert_matches_oracle(s, cubic(t), rtol=1e-12, atol=1e-10)
         assert_matches_oracle(v, slope(t), rtol=1e-12, atol=1e-10)
-        assert_matches_oracle(
-            a, 6.0 * coefficients[2] * t[:, None], rtol=0.0, atol=1e-10
-        )
+        assert_matches_oracle(a, curvature(t), rtol=0.0, atol=1e-10)
 
     def test_lagrange_reproduces_a_degree_7_polynomial(self) -> None:
         nodes = np.arange(10) * 1.5
@@ -306,6 +320,18 @@ class TestZeroDoppler:
         late = ellipsoid_target(200.0, 35.0)
         assert float(zero_doppler_time(late, *ORBIT)) == NODES[-1]
 
+    @needs_jax
+    def test_a_time_held_at_the_tables_end_does_not_move(self) -> None:
+        import jax
+
+        late = ellipsoid_target(200.0, 35.0)
+        gradient = jax.grad(lambda p: zero_doppler_time(p, *ORBIT))(late)
+        assert np.asarray(gradient).tolist() == [0.0, 0.0, 0.0]
+        orbit = jax.grad(lambda s: zero_doppler_time(late, NODES, s, VELOCITY))(
+            POSITION
+        )
+        assert not np.asarray(orbit).any()
+
     def test_the_shape_of_the_target_is_kept(self) -> None:
         got = zero_doppler_time(TARGETS.reshape(3, 3, 3), *ORBIT)
         assert got.shape == (3, 3)
@@ -317,6 +343,8 @@ class TestZeroDoppler:
             (TARGETS[:, :2], {}, "target must have shape"),
             (TARGETS, {"iterations": 0}, "iterations must be positive"),
             (TARGETS, {"method": "linear"}, "method must be one of"),
+            (TARGETS, {"initial": np.zeros(4)}, "initial must broadcast to"),
+            (TARGETS[:2], {"initial": np.zeros((3, 2))}, "initial must broadcast to"),
         ],
     )
     def test_invalid_arguments(self, target, options, match) -> None:
@@ -342,7 +370,7 @@ class TestZeroDoppler:
         slope = v @ v + (s - point) @ a
         gradient = jax.grad(lambda p: zero_doppler_time(p, *ORBIT))(point)
         assert_matches_oracle(gradient, v / slope, rtol=1e-9)
-        # one step: the gradient does not unroll the loop, so it is the same
+        # 40 steps: the gradient does not unroll the loop, so it is the same
         one = jax.grad(lambda p: zero_doppler_time(p, *ORBIT, iterations=40))(point)
         assert_matches_oracle(one, gradient, rtol=1e-12)
 

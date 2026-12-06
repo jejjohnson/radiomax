@@ -44,7 +44,7 @@ def zero_doppler_time(
     On JAX arrays the derivatives come from the implicit function theorem
     rather than from the loop: ∂t/∂P = Vᵀ/D′(t), and in general
     ∂t = −∂D/D′(t) with t held at the solution. A target whose zero Doppler is
-    outside the table returns the table's end, where this does not hold.
+    outside the table returns the table's end, and its derivative is 0 there.
 
     The target's height must be ellipsoidal: a height above the geoid, as a
     Copernicus DEM gives, misplaces it by several pixels.
@@ -57,7 +57,8 @@ def zero_doppler_time(
         orbit_velocity: Vₖ, their velocities, m s⁻¹, shape (N_v, 3).
         initial: The first iterate, s, shape (...) or a scalar, such as the
             geolocation grid's azimuth time at the target; the middle of the
-            orbit table if not given.
+            orbit table if not given. It must broadcast to the target's
+            shape without its last axis.
         iterations: The number of Newton steps. Six reach 10⁻⁹ s from the
             middle of a Sentinel-1 orbit table, where four suffice.
         method: The orbit read-out, ``"hermite"`` or ``"lagrange"``.
@@ -66,9 +67,9 @@ def zero_doppler_time(
         t, the zero-Doppler time, s, shape (...).
 
     Raises:
-        ValidationError: If ``target`` does not end in an axis of 3, the
-            number of iterations is not positive, or the orbit is invalid (as
-            `orbit_state`).
+        ValidationError: If ``target`` does not end in an axis of 3, ``initial``
+            does not broadcast to its shape, the number of iterations is not
+            positive, or the orbit is invalid (as `orbit_state`).
 
     References:
         Small and Schubert (2022), *Guide to Sentinel-1 Geocoding*,
@@ -104,6 +105,9 @@ def zero_doppler_time(
         middle = (orbit_time[0] + orbit_time[-1]) / 2.0
         start = xp.zeros_like(points[:, 0]) + middle
     else:
+        if not _broadcasts(arrays[4].shape, shape):
+            msg = f"initial must broadcast to {shape}, got {arrays[4].shape}"
+            raise ValidationError(msg)
         start = xp.reshape(xp.broadcast_to(arrays[4], shape), (-1,))
     if array_api_compat.is_jax_namespace(xp):
         solve = _jax_solver(iterations, method)
@@ -161,6 +165,14 @@ def _newton(
     return time
 
 
+def _broadcasts(shape: tuple[int, ...], target: tuple[int, ...]) -> bool:
+    """Whether an array of ``shape`` broadcasts to ``target``."""
+    if len(shape) > len(target):
+        return False
+    pairs = zip(reversed(shape), reversed(target), strict=False)
+    return all(size in (1, wanted) for size, wanted in pairs)
+
+
 @functools.cache
 def _jax_solver(iterations: int, method: str) -> Callable[..., Any]:
     """The Newton solve with derivatives from the implicit function theorem.
@@ -214,6 +226,9 @@ def _jax_solver(iterations: int, method: str) -> Callable[..., Any]:
             time, target, orbit_time, orbit_position, orbit_velocity, method, jnp
         )
         # D(t(θ); θ) = 0 ⇒ ∂t = −∂D / D′(t)
-        return time, -change / slope
+        tangent = -change / slope
+        # a time held at the table's end is not a zero of D, and does not move
+        clamped = (time <= orbit_time[0]) | (time >= orbit_time[-1])
+        return time, jnp.where(clamped, jnp.zeros_like(tangent), tangent)
 
     return solve
