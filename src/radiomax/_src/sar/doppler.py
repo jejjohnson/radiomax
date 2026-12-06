@@ -195,15 +195,24 @@ def _jax_solver(iterations: int, method: str) -> Callable[..., Any]:
         primals: tuple[Any, ...], tangents: tuple[Any, ...]
     ) -> tuple[Any, Any]:
         time = solve(*primals)
+        target, orbit_time, orbit_position, orbit_velocity, _ = primals
 
-        def residual(*orbit_and_target: Any) -> Any:
+        def residual(
+            target: Any, orbit_time: Any, orbit_position: Any, orbit_velocity: Any
+        ) -> Any:
             # D at the solution's time, held fixed
-            value, _ = doppler(time, *orbit_and_target, method, jnp)
+            value, _ = doppler(
+                time, target, orbit_time, orbit_position, orbit_velocity, method, jnp
+            )
             return value
 
         # the start does not move the solution, so its tangent is left out
-        _, change = jax.jvp(residual, primals[:4], tangents[:4])
-        _, slope = doppler(time, *primals[:4], method, jnp)
+        _, change = jax.jvp(
+            residual, (target, orbit_time, orbit_position, orbit_velocity), tangents[:4]
+        )
+        _, slope = doppler(
+            time, target, orbit_time, orbit_position, orbit_velocity, method, jnp
+        )
         # D(t(θ); θ) = 0 ⇒ ∂t = −∂D / D′(t)
         return time, -change / slope
 
