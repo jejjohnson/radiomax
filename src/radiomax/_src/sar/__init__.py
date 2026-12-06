@@ -1,1 +1,1 @@
-"""The radiometric calibration of SAR images."""
+"""The radiometric calibration and the range-Doppler geometry of SAR images."""
