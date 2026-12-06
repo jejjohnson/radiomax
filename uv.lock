@@ -13,6 +13,9 @@ resolution-markers = [
     "python_full_version < '3.13' and sys_platform != 'emscripten' and sys_platform != 'win32'",
 ]
 
+[manifest]
+overrides = [{ name = "pipekit-array", extras = ["numpy", "compat"], git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-array-v0.3.4" }]
+
 [[package]]
 name = "affine"
 version = "3.0.1"
@@ -2077,8 +2080,8 @@ wheels = [
 
 [[package]]
 name = "pipekit-array"
-version = "0.3.3"
-source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-ops-v0.4.2#796076c7f686d07018337f014cb5afcdcd340fa7" }
+version = "0.3.4"
+source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-array-v0.3.4#b2f3043b25388484aac58bde956f8eb982ccdf2d" }
 dependencies = [
     { name = "pipekit-ops" },
 ]
@@ -2094,7 +2097,7 @@ numpy = [
 [[package]]
 name = "pipekit-ops"
 version = "0.4.2"
-source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-ops-v0.4.2#796076c7f686d07018337f014cb5afcdcd340fa7" }
+source = { git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-ops&tag=pipekit-array-v0.3.4#b2f3043b25388484aac58bde956f8eb982ccdf2d" }
 
 [[package]]
 name = "platformdirs"
@@ -2514,7 +2517,7 @@ wheels = [
 
 [[package]]
 name = "radiomax"
-version = "0.0.16"
+version = "0.0.17"
 source = { editable = "." }
 dependencies = [
     { name = "geophysix" },
@@ -2575,7 +2578,7 @@ requires-dist = [
     { name = "geophysix", git = "https://github.com/jejjohnson/geophysix?tag=v0.0.13" },
     { name = "jax", marker = "extra == 'jax'", specifier = ">=0.4.30" },
     { name = "numpy", specifier = ">=2.0" },
-    { name = "pipekit-array", extras = ["numpy", "compat"], git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-ops-v0.4.2" },
+    { name = "pipekit-array", extras = ["numpy", "compat"], git = "https://github.com/jejjohnson/pipekit?subdirectory=packages%2Fpipekit-array&tag=pipekit-array-v0.3.4" },
     { name = "xarray", marker = "extra == 'xarray'", specifier = ">=2024.6" },
 ]
 provides-extras = ["jax", "xarray"]
