@@ -65,7 +65,7 @@ Skip anything ruff, ty or the tests already enforce (formatting, import order, `
 - Each behaviour is checked against an oracle (pvlib, georeader, pyproj, a stored value or a hand computation), a `hypothesis` property, a gradient check, and a parity test over NumPy, JAX, `array_api_strict` and DataArray; nadir, the terminator, the limb and the float32 dtype have their own tests.
 - New code is covered (the 90 % gate is global, so a well-covered package can hide an untested module: look at the diff, not the total).
 - Randomness, if any, is seeded; a statistical assertion is bounded by the statistic's own sampling distribution, with the bound's source in a comment.
-- Tier markers right: unmarked under ~1 s, `slow` above, `integration` for end-to-end workflows and optional dependencies.
+- Tier markers right: unmarked at most 5 s, `docs` for a test that reads a README, a page or a notebook, `slow` above 5 s, `integration` for end-to-end workflows and optional dependencies, `validation` for a reference outside the repository.
 
 ### 5. Modern Python and dependencies
 
