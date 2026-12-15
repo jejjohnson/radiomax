@@ -1,0 +1,67 @@
+name: Environments
+
+# What radiomax does with fewer or other installs than ci.yml tests: without JAX and
+# xarray, and on torch. ci.yml tests the full install.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  scope:
+    uses: ./.github/workflows/stack-top.yml
+    permissions:
+      contents: read
+      pull-requests: read
+
+  test-without-jax:
+    name: without JAX and xarray
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      # The base install: an environment of its own, so no test group brings
+      # JAX or xarray in through a reference library.
+      # cyclopts and loguru are for the docs-script tests.
+      - name: Install the package and pytest, no extras
+        run: |
+          uv venv /tmp/base
+          uv pip install --python /tmp/base . pytest hypothesis array-api-strict cyclopts loguru
+      - name: Assert that JAX and xarray are not installed
+        run: >-
+          /tmp/base/bin/python -c
+          "import importlib.util as u, sys; sys.exit(any(map(u.find_spec, ('jax', 'xarray'))))"
+      - name: Run the unit tests without them
+        run: /tmp/base/bin/python -m pytest -o addopts= -m "not docs and not slow and not integration and not validation" tests
+
+  test-with-torch:
+    name: with torch 2.10
+    needs: scope
+    if: needs.scope.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      # In this version `torch.asarray` detaches its input, which 2.13 does not,
+      # so the tests that gradients survive can fail here.
+      - name: Install the package, pytest and CPU torch
+        run: |
+          uv venv /tmp/torch
+          uv pip install --python /tmp/torch --index https://download.pytorch.org/whl/cpu "torch==2.10.0"
+          uv pip install --python /tmp/torch . pytest hypothesis array-api-strict cyclopts loguru
+      - name: Run the unit tests with torch
+        run: /tmp/torch/bin/python -m pytest -o addopts= -m "not docs and not slow and not integration and not validation" tests
