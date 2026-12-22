@@ -61,6 +61,9 @@ oracles-jax = [
     "functax[jax] @ git+https://github.com/jejjohnson/functax@v0.0.11",
     "integrix @ git+https://github.com/jejjohnson/integrix@v0.0.9",
 ]
+# Lean proofs (tests/proofs). Pinned: a new version can change the statements
+# that the proofs in lean/Noether/Proofs/ were finished against.
+proof = ["noether-jax==0.3.1"]
 lint = [
     "ruff>=0.15.22",
 ]
@@ -159,6 +162,7 @@ markers = [
     "slow: correct but over the 5 s unit budget; runs after the merge",
     "integration: an end-to-end workflow, or several stack libraries together; runs after the merge",
     "validation: compares with a reference outside the repository; runs weekly",
+    "proof: a Lean proof in tests/proofs; needs Lean; runs weekly",
 ]
 addopts = """\
     --doctest-modules \
@@ -279,12 +283,16 @@ help = "Run the slow and integration tests (CI runs them after the merge)"
 cmd = "uv run --script .github/scripts/ci.py run extended"
 
 [tool.poe.tasks.test-all]
-help = "Run every tier, validation included"
+help = "Run every tier but the proofs, validation included"
 cmd = "uv run --script .github/scripts/ci.py run all"
+
+[tool.poe.tasks.test-proofs]
+help = "Check the Lean proofs (needs elan and about 12 GB; the first run downloads)"
+cmd = "uv run --script .github/scripts/ci.py run proof"
 
 [tool.poe.tasks.test-cov]
 help = "Run tests with coverage and the 90 % gate (what CI runs)"
-cmd = "uv run pytest -v"
+cmd = "uv run pytest -v --ignore=tests/proofs"
 
 [tool.poe.tasks.check]
 help = "Everything CI checks: lint, format-check, typecheck, test-cov"

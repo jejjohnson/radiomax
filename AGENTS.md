@@ -66,7 +66,8 @@ uv run poe install          # uv sync --all-groups + pre-commit hooks
 uv run poe test             # the unit tier: unmarked tests and doctests, no coverage
 uv run poe test-docs        # the tests that read a README, a page or a notebook
 uv run poe test-extended    # the slow and integration tests (CI runs them after the merge)
-uv run poe test-all         # every tier
+uv run poe test-all         # every tier but the proofs
+uv run poe test-proofs      # the Lean proofs in tests/proofs (needs elan)
 uv run poe test-cov         # every test with coverage and the 90 % gate
 uv run poe lint             # ruff check .   (entire repo)
 uv run poe format           # ruff format . && ruff check --fix .
