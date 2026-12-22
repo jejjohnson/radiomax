@@ -1,18 +1,11 @@
 # CLAUDE.md
 
-The rules for every agent live in `AGENTS.md`; this file adds only what is specific to Claude Code.
-
 @AGENTS.md
 
 ## Claude Code specifics
 
-- **Reuse first.** Search `docs/api/capabilities.md` (every public name in the package) before writing a helper; the "Reuse before you write" table in `AGENTS.md` maps the usual hand-rolled code to what already exists.
-- **Skills** in `.claude/skills/` load on their own when a task matches their description (or run them as `/<name>`):
-  - building: `add-sensor-function`, `add-guide-page`, `add-notebook`;
-  - shipping: `pre-pr-check`, `radiomax-review`, `squash-commit`;
-  - GitHub housekeeping: `link-gh-issues`.
-- **Personal skills** from [jejagents](https://github.com/jejjohnson/jejagents), when installed in `~/.claude/skills/`, set the house style: `python-style` for any Python, `eman-style-math` for any maths, `code-sketch` for pseudocode, `eman-prose-tech` for prose in the maintainer's voice, `report` and then `gh-issue` to file an issue. The "House style" and "Personal skills" sections of `AGENTS.md` say which covers what; where a skill and `AGENTS.md` disagree, the template's documented departures in `AGENTS.md` win.
-- **Subagents** (`.claude/agents/`), both read-only, both used by `radiomax-review`; run them on any diff that adds code, before committing:
+- **Personal skills** from [jejagents](https://github.com/jejjohnson/jejagents), when installed in `~/.claude/skills/`, set the house style: `python-style` for any Python, `eman-style-math` for any maths, `code-sketch` for pseudocode, `eman-prose-tech` for prose in the maintainer's voice, `report` and then `gh-issue` to file an issue. Where a skill and the rules here disagree, the rules win.
+- **Subagents** (`.claude/agents/`), both read-only, both used by `radiomax-review`; run them on any diff that adds code, once, before the pull request:
   - `reuse-reviewer`: does the diff re-implement something in `docs/api/capabilities.md` or a shared private helper?
   - `correctness-reviewer`: the units-and-conventions reviewer: per µm against per cm⁻¹, degrees versus radians, azimuth direction, dtype promotion by constants, night-side and off-limb pixels, double-`where` gradients, doctest accuracy, test tolerances.
 - **Partial test runs** need `--no-cov` (`addopts` turns coverage on and its 90 % gate fails any subset).

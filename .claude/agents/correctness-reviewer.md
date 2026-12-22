@@ -8,7 +8,7 @@ You review changes to this repository for **units and conventions defects**: cod
 
 ## Inputs
 
-The diff (`git diff <base>...HEAD`, default base `main`) or the files you are given. Read "The contracts" in `AGENTS.md`.
+The diff (`git diff <base>...HEAD`, default base `main`) or the files you are given. Read "The contracts" in `.claude/rules/code.md`.
 
 ## What to check
 
