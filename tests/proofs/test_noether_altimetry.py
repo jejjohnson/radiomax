@@ -1,6 +1,6 @@
 """Proofs about the signs and the sums of the altimeter's range corrections.
 
-They hold for every pixel, so for an array of any shape.
+They hold for every valid pixel, so for an array of any shape.
 """
 
 from __future__ import annotations

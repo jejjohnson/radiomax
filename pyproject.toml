@@ -162,7 +162,7 @@ markers = [
     "slow: correct but over the 5 s unit budget; runs after the merge",
     "integration: an end-to-end workflow, or several stack libraries together; runs after the merge",
     "validation: compares with a reference outside the repository; runs weekly",
-    "proof: a Lean proof in tests/proofs; needs Lean; runs weekly",
+    "proof: a Lean proof in tests/proofs; needs Lean; runs weekly, and where a change reaches it",
 ]
 addopts = """\
     --doctest-modules \

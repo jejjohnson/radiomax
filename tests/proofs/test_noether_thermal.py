@@ -1,6 +1,6 @@
 """Proofs that brightness temperature inverts Planck's law.
 
-They hold for every pixel and for any positive h, c and k: with the numbers of
+They hold for every valid pixel and for any positive h, c and k: with the numbers of
 the SI, the rounding of c₁ and of its logarithm would make them false in exact
 arithmetic.
 """
@@ -97,7 +97,7 @@ def planck_per_wavelength(wavelength_um: Any, t: Any, h: Any, c: Any, k: Any) ->
 def planck_grows_with_temperature(
     nu: Any, cold: Any, warm: Any, h: Any, c: Any, k: Any
 ) -> Any:
-    """B(ν̃, T₁) ≤ B(ν̃, T₂) for T₁ ≤ T₂, so a radiance has one temperature."""
+    """B(ν̃, T₁) ≤ B(ν̃, T₂) for T₁ ≤ T₂: a warmer body never emits less."""
     constants = _constants(h, c, k)
     return thermal.planck_radiance(nu, cold, constants=constants) - (
         thermal.planck_radiance(nu, warm, constants=constants)

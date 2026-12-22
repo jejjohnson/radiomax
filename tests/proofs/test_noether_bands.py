@@ -1,6 +1,6 @@
-"""Proofs about band averages and responses, on a grid of 4 wavelengths.
+"""Proofs about band averages and responses, on grids of 3 or 4 wavelengths.
 
-The grid's nodes, the responses and the spectra are any numbers.
+Each claim holds at the sizes that its decorator gives, for any numbers there.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ def trapezoid_rule_of_a_parabola(step: Any) -> Any:
     positive=("response0", "response1", "response2"),
 )
 def band_average_of_a_constant(level: Any, response: Any, weights: Any) -> Any:
-    """A flat spectrum averages to its level, wherever the band has any weight."""
+    """A flat spectrum averages to its level, for any weights that do not cancel."""
     average = radiometry.band_average(
         level * jnp.ones(3), response, jnp.arange(3.0), weights=weights
     )
@@ -67,11 +67,11 @@ def apply_response_adjoint_identity(matrix: Any, spectrum: Any, bands: Any) -> A
     return forward - backward
 
 
-@claim("offset", "width", positive=("width",))
-def triangle_response_is_even(offset: Any, width: Any) -> Any:
+@claim("centre", "offset", "width", positive=("width",))
+def triangle_response_is_even(centre: Any, offset: Any, width: Any) -> Any:
     """The triangle is the same on both sides of its centre."""
-    right = radiometry.triangle_response(offset[None], 0.0, width)
-    left = radiometry.triangle_response(-offset[None], 0.0, width)
+    right = radiometry.triangle_response((centre + offset)[None], centre, width)
+    left = radiometry.triangle_response((centre - offset)[None], centre, width)
     return right[0] - left[0]
 
 

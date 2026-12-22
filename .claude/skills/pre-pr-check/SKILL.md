@@ -13,7 +13,7 @@ Run from the repo root once, before the pull request, and fix what fails. While 
 uv run --group lint ruff check .          # entire repo: tests/, scripts/, notebook cells
 uv run --group lint ruff format --check .
 uv run poe typecheck                            # ty on src/radiomax and scripts (what CI runs)
-uv run poe test-cov                             # every test + doctests, with the 90 % coverage gate (CI gates the unit tier)
+uv run poe test-cov                             # every test but the proofs + doctests, with the 90 % coverage gate (CI gates the unit tier)
 ```
 
 `uv run poe test` is the unit tier without coverage, for quick iterations; `uv run poe test-docs` is the docs tier. For a part of the suite, pass `--no-cov` (a subset never reaches the gate): `uv run pytest --no-cov tests/<file>.py`.
