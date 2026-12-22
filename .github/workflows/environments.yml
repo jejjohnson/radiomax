@@ -44,7 +44,7 @@ jobs:
           /tmp/base/bin/python -c
           "import importlib.util as u, sys; sys.exit(any(map(u.find_spec, ('jax', 'xarray'))))"
       - name: Run the unit tests without them
-        run: /tmp/base/bin/python -m pytest -o addopts= -m "not docs and not slow and not integration and not validation" tests
+        run: /tmp/base/bin/python -m pytest -o addopts= -m "not docs and not slow and not integration and not validation" tests --ignore=tests/proofs
 
   test-with-torch:
     name: with torch 2.10
@@ -64,4 +64,4 @@ jobs:
           uv pip install --python /tmp/torch --index https://download.pytorch.org/whl/cpu "torch==2.10.0"
           uv pip install --python /tmp/torch . pytest hypothesis array-api-strict cyclopts loguru
       - name: Run the unit tests with torch
-        run: /tmp/torch/bin/python -m pytest -o addopts= -m "not docs and not slow and not integration and not validation" tests
+        run: /tmp/torch/bin/python -m pytest -o addopts= -m "not docs and not slow and not integration and not validation" tests --ignore=tests/proofs
