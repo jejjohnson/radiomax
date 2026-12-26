@@ -27,11 +27,6 @@ HOST_ONLY = {
     "utc_day_seconds",
 }
 
-#: Functions whose dependency passes an array of the library to ``asarray``:
-#: pipekit-array 0.3.4's ``cumulative_max`` does. Their results are booleans,
-#: so no gradient is lost; strict, so that the mark goes when the fix lands.
-REBUILDS = {"profile_masks"}
-
 #: Functions that return steps or masks, so no gradient reaches their input.
 STEPS = {
     "active_layover",
@@ -263,20 +258,7 @@ def test_the_result_is_on_the_inputs_device(name: str) -> None:
         assert output.device == SECOND
 
 
-@pytest.mark.parametrize(
-    "name",
-    [
-        pytest.param(
-            name,
-            marks=pytest.mark.xfail(
-                strict=True, reason="pipekit-array's cumulative_max calls asarray"
-            ),
-        )
-        if name in REBUILDS
-        else name
-        for name in CALLS
-    ],
-)
+@pytest.mark.parametrize("name", CALLS)
 def test_an_array_of_the_library_is_never_rebuilt(
     name: str, monkeypatch: pytest.MonkeyPatch
 ) -> None:
