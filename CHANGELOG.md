@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.0.19](https://github.com/jejjohnson/radiomax/compare/v0.0.18...v0.0.19) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** geophysix v0.0.16 and pipekit at pipekit-array-v0.3.6 ([#111](https://github.com/jejjohnson/radiomax/issues/111)) ([248b2c0](https://github.com/jejjohnson/radiomax/commit/248b2c0d781b410f16b746086afd52ceefab01ee))
+
 ## [0.0.18](https://github.com/jejjohnson/radiomax/compare/v0.0.17...v0.0.18) (2026-12-06)
 
 
